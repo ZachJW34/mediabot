@@ -49,7 +49,17 @@ Both templates support `{tmdb_id}` (the movie or show ID); TV also supports `{ep
 - `--offline` reads existing cache entries without a token and warns on stale entries. `--cache-dir` overrides the default OS cache directory under `mediabot`; `--no-cache` disables disk access to the cache entirely. Cached responses are considered fresh for seven days online.
 - Matching favors precision. A movie normally needs a title and year; a TV file needs a single episode in TMDB's standard season order. Ambiguous results, truncated searches, and metadata failures are not treated as matches. For a known title that won't resolve, retry with a typed `--tmdb-id`.
 - Filenames like `Title - 02 [1080p].mkv` can be treated as season-relative only with `--season` or an explicit season folder. For example, `mediabot plan --type tv --tmdb-id 62745 --season 2 -- 'DanMachi II - 02 [BD 1080p].mkv'` plans episode 2 of season 2. Mediabot does not infer the season from `II`.
-- Multi-episode files, date-based and absolute episode numbering, alternate orders, extras, sidecars, and disc layouts aren't supported. A valid episode number does not prove that your release uses TMDB's ordering.
+- Multi-episode files, date-based and absolute episode numbering, alternate orders, extras, external audio, and disc layouts aren't supported. A valid episode number does not prove that your release uses TMDB's ordering.
+
+## External subtitles
+
+Pass `.srt`, `.ass`, or `.vtt` files alongside their videos in the same invocation. A subtitle links to a video in the same source folder with the exact basename or a basename plus a recognized language tag and/or flags such as `forced` or `sdh`. For example, `Show.S01E02.en.sdh.srt` follows `Show.S01E02.mkv` to `Show - S01E02.en.sdh.srt`.
+
+```sh
+mediabot plan -- 'Show.S01E02.mkv' 'Show.S01E02.en.sdh.srt'
+```
+
+Subtitle rows use `sidecar_of` to identify the source video when the pairing is unique. They make no metadata requests and have no independent metadata or matching score. Missing or ambiguous companion videos, withheld video proposals, and destination collisions also withhold the affected subtitle proposals. Use `{ext}` at the end of custom video templates for conventional media-server naming.
 
 ## Development
 

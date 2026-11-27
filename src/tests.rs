@@ -356,7 +356,7 @@ fn unsupported_paths_and_conflicts_never_call_provider() {
         "extra_or_disc",
         "extra_or_disc",
         "extra_or_disc",
-        "unsupported_extension",
+        "subtitle_video_missing",
         "invalid_source",
     ];
     for (item, code) in report.items.iter().zip(expected) {
@@ -507,4 +507,98 @@ fn collisions_clear_every_destination_but_preserve_metadata() {
         assert!(item.metadata.is_some());
         assert_eq!(item.score, Some(90));
     }
+}
+
+#[test]
+fn subtitle_sidecars_follow_the_rendered_video_without_lookups() {
+    let (mut client, calls) = fixtures(None);
+    let report = plan(
+        [
+            "Release/Severance.S01E02.en.SDH.SRT",
+            "Release/Severance.S01E02.mkv",
+            "Release/Severance.S01E02.ass",
+            "Release/Severance.S01E02.zh-Hant-TW.forced.vtt",
+            "Other/Severance.S01E02.srt",
+            "Release/Severance.S01E02.flac",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        &Hints {
+            kind: Some(Kind::Tv),
+            tmdb_id: Some(601),
+            ..Hints::default()
+        },
+        &Template::parse(MOVIE_DEFAULT, false).unwrap(),
+        &Template::parse(
+            "{show}/S{season:02}E{episode:02} - {episode_title}.{ext}",
+            true,
+        )
+        .unwrap(),
+        &mut client,
+    );
+    let items = &report.items;
+    for (index, expected) in [
+        (0, "Severance/S01E02 - Half Loop.en.SDH.SRT"),
+        (2, "Severance/S01E02 - Half Loop.ass"),
+        (3, "Severance/S01E02 - Half Loop.zh-Hant-TW.forced.vtt"),
+    ] {
+        assert_eq!(items[index].destination_path.as_deref(), Some(expected));
+        assert_eq!(
+            items[index].sidecar_of.as_deref(),
+            Some(items[1].source_path.as_str())
+        );
+        assert_eq!(items[index].status, Status::Matched);
+        assert!(items[index].metadata.is_none());
+    }
+    assert_eq!(items[4].issues[0].code, "subtitle_video_missing");
+    assert_eq!(items[5].issues[0].code, "unsupported_extension");
+    assert_eq!(*calls.borrow(), ["/3/tv/601", "/3/tv/601/season/1"]);
+}
+
+#[test]
+fn subtitle_sidecars_abstain_on_ambiguous_unresolved_or_colliding_paths() {
+    let (mut client, _) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &[
+            "Dune (2021).mkv",
+            "Dune (2021).en.srt",
+            "Arrival (2016).mkv",
+            "Arrival (2016).en.srt",
+            "Arrival (2016).EN.SRT",
+        ],
+        &Hints::default(),
+    );
+    let items = &report.items;
+    assert_eq!(items[1].issues[0].code, "subtitle_video_unresolved");
+    assert!(items[1].destination_path.is_none());
+    assert_eq!(items[2].status, Status::Matched);
+    for item in &items[3..] {
+        assert_eq!(item.issues[0].code, "destination_collision");
+        assert!(item.destination_path.is_none());
+    }
+
+    let report = make_plan(
+        &mut client,
+        &[
+            "Arrival (2016).mkv",
+            "Arrival (2016).mp4",
+            "Arrival (2016).srt",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(report.items[2].issues[0].code, "subtitle_video_ambiguous");
+    assert!(report.items[2].sidecar_of.is_none());
+
+    let report = make_plan(
+        &mut client,
+        &[
+            "a/Arrival (2016).mkv",
+            "b/Arrival (2016).mkv",
+            "a/Arrival (2016).srt",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(report.items[2].issues[0].code, "subtitle_video_unresolved");
+    assert!(report.items[2].destination_path.is_none());
 }

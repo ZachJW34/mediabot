@@ -2,6 +2,7 @@ mod format;
 mod matching;
 mod model;
 mod parse;
+mod sidecar;
 #[cfg(test)]
 mod tests;
 mod tmdb;

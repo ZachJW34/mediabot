@@ -2,7 +2,7 @@
 
 `mediabot plan` takes path strings and returns one JSON result per input. It proposes a destination only when it can identify a TMDB movie or a specific TV episode with enough evidence. It never opens, scans, moves, or renames media files. The metadata cache is the only thing it writes; `--no-cache` disables that too.
 
-Support **movies and single TV episodes in TMDB’s standard season/episode order**. Leave multi-episode files, date-based and absolute numbering, alternate episode orders, extras, sidecars, and disc layouts out of v1. Detect common forms of these inputs and report `unsupported`, rather than treating them as movies or taking the first episode. No GUI, LLM, background service, or opportunistic matching mode.
+Support **movies and single TV episodes in TMDB’s standard season/episode order** and external subtitle sidecars supplied in the same batch. Leave multi-episode files, date-based and absolute numbering, alternate episode orders, extras, external audio, and disc layouts out of v1. Detect common forms of these inputs and report `unsupported`, rather than treating them as movies or taking the first episode. No GUI, LLM, background service, or opportunistic matching mode.
 
 A path-only tool cannot tell whether a file contains what its name says, whether a destination already exists, or whether a release uses a different numbering scheme.
 

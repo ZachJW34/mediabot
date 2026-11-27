@@ -124,7 +124,7 @@ fn extra_folder(value: &str) -> bool {
     )
 }
 
-fn video_ext(ext: &str) -> bool {
+pub fn video_ext(ext: &str) -> bool {
     matches!(
         ext.to_ascii_lowercase().as_str(),
         "mkv"

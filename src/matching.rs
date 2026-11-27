@@ -6,6 +6,7 @@ use crate::{
     format::{Template, check_collisions},
     model::{Candidate, Hints, Issue, Item, Kind, PlanReport, ResolvedMedia, Status},
     parse::{Evidence, extract, lexical_parent, normalize},
+    sidecar,
     tmdb::{EpisodeInfo, Title, Tmdb},
 };
 
@@ -24,6 +25,10 @@ pub fn plan(
     let mut items: Vec<_> = paths.into_iter().map(Item::new).collect();
     let mut evidence = Vec::with_capacity(items.len());
     for item in &mut items {
+        if sidecar::is_subtitle(&item.source_path) {
+            evidence.push(None);
+            continue;
+        }
         match extract(&pipeline, &item.source_path, hints) {
             Ok(parsed) => evidence.push(Some(parsed)),
             Err((status, issue)) => {
@@ -56,6 +61,7 @@ pub fn plan(
         }
     }
     check_collisions(&mut items);
+    sidecar::plan(&mut items);
     PlanReport {
         schema_version: 1,
         items,

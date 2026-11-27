@@ -88,6 +88,8 @@ pub enum Status {
 pub struct Item {
     pub source_path: String,
     pub destination_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sidecar_of: Option<String>,
     pub status: Status,
     pub metadata: Option<ResolvedMedia>,
     pub score: Option<u16>,
@@ -100,6 +102,7 @@ impl Item {
         Self {
             source_path,
             destination_path: None,
+            sidecar_of: None,
             status: Status::Unmatched,
             metadata: None,
             score: None,

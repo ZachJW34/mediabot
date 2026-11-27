@@ -96,7 +96,7 @@ fn mixed_failures_have_structured_issues_and_exit_one() {
     assert_eq!(value["items"][0]["issues"][0]["code"], "offline_cache_miss");
     assert_eq!(
         value["items"][1]["issues"][0]["code"],
-        "unsupported_extension"
+        "subtitle_video_missing"
     );
     assert!(fs::read_dir(cache.path()).unwrap().next().is_none());
 }
