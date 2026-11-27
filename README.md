@@ -27,6 +27,8 @@ Use the binary path from the build step if `mediabot` is not on your `PATH`. Inp
 
 `plan` writes one JSON document to stdout with `schema_version: 1` and an `items` array in input order. Each row contains its source path, a relative destination or `null`, resolved metadata when available, and issues and ranked candidates explaining the decision. Scores are heuristics, not confidence percentages. Typed-ID and batch-consensus matches have no heuristic score. Operational warnings and invocation errors go to stderr.
 
+Resolved `metadata.poster_url` links to the TMDB movie or show poster. For TV, it’s repeated per episode, and `metadata.episode_still_url` links to that episode’s own still. Missing artwork is `null`; callers can fall back to the show poster. Mediabot builds these URLs from its existing metadata responses, including cached responses. It never fetches images, nor does artwork affect matching.
+
 | Exit code | Meaning |
 |---|---|
 | `0` | All rows have usable proposals. |

@@ -64,6 +64,10 @@ fn offline_stdin_cache_and_stdout_contract() {
     let value = json(&output);
     assert_eq!(value["schema_version"], 1);
     assert_eq!(value["items"][0]["destination_path"], "Arrival-00102.mkv");
+    assert_eq!(
+        value["items"][0]["metadata"]["poster_url"],
+        "https://image.tmdb.org/t/p/w342/arrival-poster.jpg"
+    );
     assert_eq!(value["items"][0]["score"], Value::Null);
     assert!(
         String::from_utf8(output.stderr)

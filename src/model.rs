@@ -47,6 +47,7 @@ pub enum ResolvedMedia {
         tmdb_id: u64,
         title: String,
         year: Option<u16>,
+        poster_url: Option<String>,
     },
     Episode {
         show_tmdb_id: u64,
@@ -56,6 +57,8 @@ pub enum ResolvedMedia {
         season: u32,
         episode: u32,
         episode_title: Option<String>,
+        poster_url: Option<String>,
+        episode_still_url: Option<String>,
     },
 }
 

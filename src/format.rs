@@ -229,6 +229,8 @@ mod tests {
             season: 0,
             episode: 113,
             episode_title: Some("A\\B".into()),
+            poster_url: None,
+            episode_still_url: None,
         };
         let template = Template::parse(
             "{show}/S{season:02}E{episode:02} - {episode_title}.{ext}",

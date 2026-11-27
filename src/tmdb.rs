@@ -7,12 +7,13 @@ use std::{
 };
 
 use reqwest::{StatusCode, Url, blocking::Client};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
 use crate::model::{Issue, Kind};
 
 const BASE: &str = "https://api.themoviedb.org/3";
+const IMAGE_BASE: &str = "https://image.tmdb.org/t/p";
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const FRESH_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const PAGE_LIMIT: u32 = 2;
@@ -24,6 +25,7 @@ pub struct Title {
     pub name: String,
     pub original_name: Option<String>,
     pub year: Option<u16>,
+    pub poster_url: Option<String>,
 }
 
 pub struct SearchResults {
@@ -35,6 +37,7 @@ pub struct SearchResults {
 pub struct EpisodeInfo {
     pub id: u64,
     pub name: Option<String>,
+    pub still_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +46,8 @@ struct MovieResponse {
     title: String,
     original_title: Option<String>,
     release_date: Option<String>,
+    #[serde(default, deserialize_with = "artwork_path")]
+    poster_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +56,8 @@ struct ShowResponse {
     name: String,
     original_name: Option<String>,
     first_air_date: Option<String>,
+    #[serde(default, deserialize_with = "artwork_path")]
+    poster_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +79,31 @@ struct EpisodeResponse {
     season_number: u32,
     episode_number: u32,
     name: Option<String>,
+    #[serde(default, deserialize_with = "artwork_path")]
+    still_path: Option<String>,
+}
+
+fn artwork_path<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    // Optional artwork should not make otherwise usable matching metadata fail decoding.
+    Ok(match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::String(path) => Some(path),
+        _ => None,
+    })
+}
+
+fn image_url(path: Option<String>, size: &str) -> Option<String> {
+    let path = path?;
+    let (stem, extension) = path.strip_prefix('/')?.rsplit_once('.')?;
+    if stem.is_empty()
+        || extension.is_empty()
+        || !stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        || !extension.bytes().all(|b| b.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+    Some(format!("{IMAGE_BASE}/{size}{path}"))
 }
 
 fn present(value: Option<String>) -> Option<String> {
@@ -94,6 +126,7 @@ impl From<MovieResponse> for Title {
             name: movie.title,
             original_name: present(movie.original_title),
             year: year(movie.release_date),
+            poster_url: image_url(movie.poster_path, "w342"),
         }
     }
 }
@@ -106,6 +139,7 @@ impl From<ShowResponse> for Title {
             name: show.name,
             original_name: present(show.original_name),
             year: year(show.first_air_date),
+            poster_url: image_url(show.poster_path, "w342"),
         }
     }
 }
@@ -423,6 +457,7 @@ fn checked_episodes(
                     EpisodeInfo {
                         id: entry.id,
                         name: present(entry.name),
+                        still_url: image_url(entry.still_path, "w300"),
                     },
                 )
                 .is_some()

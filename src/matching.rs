@@ -371,6 +371,7 @@ fn resolved_movie(title: &Title) -> ResolvedMedia {
         tmdb_id: title.id,
         title: title.name.clone(),
         year: title.year,
+        poster_url: title.poster_url.clone(),
     }
 }
 
@@ -387,6 +388,8 @@ fn resolved_episode(
         season,
         episode,
         episode_title: info.name.clone(),
+        poster_url: title.poster_url.clone(),
+        episode_still_url: info.still_url.clone(),
     }
 }
 
@@ -420,19 +423,28 @@ fn infer_batch(
                     show_title,
                     show_year,
                     episode,
+                    poster_url,
                     ..
-                }) => Some((index, *show_tmdb_id, show_title, *show_year, *episode)),
+                }) => Some((
+                    index,
+                    *show_tmdb_id,
+                    show_title,
+                    *show_year,
+                    *episode,
+                    poster_url,
+                )),
                 _ => None,
             });
-        let Some((first, id, name, year, episode)) = anchors.next() else {
+        let Some((first, id, name, year, episode, poster)) = anchors.next() else {
             continue;
         };
-        let title = Title {
+        let mut title = Title {
             kind: Kind::Tv,
             id,
             name: name.clone(),
             original_name: None,
             year,
+            poster_url: poster.clone(),
         };
         let mut distinct = BTreeSet::from([episode]);
         let mut title_keys = BTreeSet::from([normalize(name)]);
@@ -442,9 +454,12 @@ fn infer_batch(
             }
         };
         add_observed_title(&mut title_keys, first);
-        let all_agree = anchors.all(|(index, other_id, _, _, number)| {
+        let all_agree = anchors.all(|(index, other_id, _, _, number, poster)| {
             distinct.insert(number);
             add_observed_title(&mut title_keys, index);
+            if id == other_id && title.poster_url.is_none() {
+                title.poster_url = poster.clone();
+            }
             id == other_id
         });
         if !all_agree || distinct.len() < 2 {

@@ -4,11 +4,11 @@
     "total_pages": 1,
     "results": [
       {"title": "The Arrival", "id": 101, "release_date": "1996-05-31", "popularity": 99},
-      {"title": "Arrival", "id": 102, "release_date": "2016-11-11", "popularity": 10}
+      {"title": "Arrival", "id": 102, "release_date": "2016-11-11", "popularity": 10, "poster_path": "/arrival-poster.jpg"}
     ]
   },
   "/3/search/tv|Arrival|1": {"page": 1, "total_pages": 0, "results": []},
-  "/3/movie/102": {"title": "Arrival", "id": 102, "release_date": "2016-11-11"},
+  "/3/movie/102": {"title": "Arrival", "id": 102, "release_date": "2016-11-11", "poster_path": "/arrival-poster.jpg"},
   "/3/movie/103": {"title": "Film Without a Date", "id": 103, "release_date": ""},
   "/3/search/movie|Dune|1": {
     "page": 1,
@@ -49,16 +49,16 @@
   "/3/search/movie|Titanic|2": {"page": 2, "total_pages": 3, "results": []},
   "/3/search/tv|Severance|1": {
     "page": 1, "total_pages": 1,
-    "results": [{"name": "Severance", "id": 601, "first_air_date": "2022-02-18"}]
+    "results": [{"name": "Severance", "id": 601, "first_air_date": "2022-02-18", "poster_path": "/severance-poster.jpg"}]
   },
   "/3/tv/601": {"name": "Severance", "id": 601, "first_air_date": "2022-02-18"},
   "/3/tv/601/season/1": {
     "season_number": 1,
     "episodes": [
       {"id": 611, "season_number": 1, "episode_number": 1, "name": "Good News About Hell"},
-      {"id": 612, "season_number": 1, "episode_number": 2, "name": "Half Loop"},
-      {"id": 613, "season_number": 1, "episode_number": 3, "name": "In Perpetuity"},
-      {"id": 614, "season_number": 1, "episode_number": 4, "name": "The You You Are"}
+      {"id": 612, "season_number": 1, "episode_number": 2, "name": "Half Loop", "still_path": "/half-loop.jpg"},
+      {"id": 613, "season_number": 1, "episode_number": 3, "name": "In Perpetuity", "still_path": "/in-perpetuity.jpg"},
+      {"id": 614, "season_number": 1, "episode_number": 4, "name": "The You You Are", "still_path": 42}
     ]
   },
   "/3/tv/601/season/0": {
@@ -66,12 +66,12 @@
     "episodes": [{"id": 610, "season_number": 0, "episode_number": 1, "name": "Example Special"}]
   },
   "/3/search/tv|Bundle|1": {"page": 1, "total_pages": 0, "results": []},
-  "/3/tv/62745": {"name": "Is It Wrong to Try to Pick Up Girls in a Dungeon?", "id": 62745, "first_air_date": "2015-04-04"},
+  "/3/tv/62745": {"name": "Is It Wrong to Try to Pick Up Girls in a Dungeon?", "id": 62745, "first_air_date": "2015-04-04", "poster_path": "/danmachi-poster.jpg"},
   "/3/tv/62745/season/2": {
     "season_number": 2,
     "episodes": [
-      {"id": 6202, "season_number": 2, "episode_number": 2, "name": "Example Episode Two"},
-      {"id": 6209, "season_number": 2, "episode_number": 9, "name": "Example Episode Nine"}
+      {"id": 6202, "season_number": 2, "episode_number": 2, "name": "Example Episode Two", "still_path": "/danmachi-s02e02.jpg"},
+      {"id": 6209, "season_number": 2, "episode_number": 9, "name": "Example Episode Nine", "still_path": "//example.test/not-a-still.jpg"}
     ]
   },
   "/3/search/tv|Andor|1": {

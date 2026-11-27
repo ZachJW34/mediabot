@@ -81,6 +81,33 @@ fn mixed_batch_uses_filename_parent_and_standard_numbering() {
         );
         assert_eq!(item.status, Status::Matched);
     }
+    let json = serde_json::to_value(&report).unwrap();
+    let rows = &json["items"];
+    assert_eq!(
+        rows[0]["metadata"]["poster_url"],
+        "https://image.tmdb.org/t/p/w342/arrival-poster.jpg"
+    );
+    assert_eq!(
+        rows[1]["metadata"]["poster_url"],
+        "https://image.tmdb.org/t/p/w342/severance-poster.jpg"
+    );
+    assert_eq!(
+        rows[1]["metadata"]["poster_url"],
+        rows[2]["metadata"]["poster_url"]
+    );
+    assert_eq!(
+        rows[1]["metadata"]["episode_still_url"],
+        "https://image.tmdb.org/t/p/w300/half-loop.jpg"
+    );
+    assert_eq!(
+        rows[2]["metadata"]["episode_still_url"],
+        "https://image.tmdb.org/t/p/w300/in-perpetuity.jpg"
+    );
+    assert_eq!(
+        rows[3]["metadata"].get("episode_still_url"),
+        Some(&Value::Null)
+    );
+    assert_eq!(rows[5]["metadata"].get("poster_url"), Some(&Value::Null));
     assert_eq!(
         calls
             .borrow()
@@ -264,6 +291,20 @@ fn bare_release_numbers_require_and_use_explicit_season_context() {
         assert!(item.destination_path.is_none());
     }
     assert_eq!(*calls.borrow(), ["/3/tv/62745", "/3/tv/62745/season/2"]);
+    let json = serde_json::to_value(&report).unwrap();
+    let rows = &json["items"];
+    assert_eq!(
+        rows[0]["metadata"]["poster_url"],
+        "https://image.tmdb.org/t/p/w342/danmachi-poster.jpg"
+    );
+    assert_eq!(
+        rows[0]["metadata"]["episode_still_url"],
+        "https://image.tmdb.org/t/p/w300/danmachi-s02e02.jpg"
+    );
+    assert_eq!(
+        rows[1]["metadata"].get("episode_still_url"),
+        Some(&Value::Null)
+    );
 
     let report = make_plan(
         &mut client,
@@ -346,6 +387,15 @@ fn batch_inference_is_local_and_order_independent() {
         report.items
     );
     assert_eq!(report.items[2].issues[0].code, "batch_consensus");
+    let json = serde_json::to_value(&report).unwrap();
+    assert_eq!(
+        json["items"][2]["metadata"]["poster_url"],
+        "https://image.tmdb.org/t/p/w342/severance-poster.jpg"
+    );
+    assert_eq!(
+        json["items"][2]["metadata"]["episode_still_url"],
+        "https://image.tmdb.org/t/p/w300/in-perpetuity.jpg"
+    );
     assert_eq!(report.items[3].status, Status::Unmatched);
     let (mut client, _) = fixtures(None);
     let reversed = make_plan(
