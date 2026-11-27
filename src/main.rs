@@ -68,7 +68,7 @@ struct PlanArgs {
     /// Movie release year or show premiere year.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1870..=2199))]
     year: Option<u16>,
-    /// Fill in a missing TV season (0 for specials).
+    /// Supply a TV season for E02 or Title - 02 filenames (0 for specials).
     #[arg(long)]
     season: Option<u32>,
     /// TMDB movie or show ID; bypass title search.

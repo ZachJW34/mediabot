@@ -22,6 +22,8 @@ static SEASON_ONLY: LazyLock<Regex> = LazyLock::new(|| {
 });
 static ABSOLUTE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:^|\s)[-–]\s*\d{1,3}(?:v\d+)?(?:$|[ ._\[\(])").unwrap());
+static BARE_EPISODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(.+?)\s+[-–]\s+([0-9]{1,3})(?:\s*\[[^\[\]]+\])*\s*$").unwrap());
 static EXTRA_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:sample\d*|trailer\d*|featurette\d*)(?:$|[ ._-])|(?:^|[._ -])(?:sample|trailer|featurette)$").unwrap()
 });
@@ -267,7 +269,38 @@ pub fn extract(
         extension: extension.map(str::to_owned),
         ..Evidence::default()
     };
-    let explicit_tv = first.is_some();
+    // A bare release number can be absolute or season-relative. Only interpret it
+    // as season-relative when the caller or an explicit season folder supplies context.
+    let bare = if first.is_none()
+        && hints.kind != Some(Kind::Movie)
+        && (folder_season.is_some() || hints.season.is_some())
+        && parsed.date().is_none()
+        && !SEASON_ONLY.is_match(stem)
+    {
+        BARE_EPISODE.captures(stem).and_then(|caps| {
+            let prefix = caps.get(1)?.as_str().trim_end();
+            let episode = caps.get(2)?.as_str().parse().ok()?;
+            (!ABSOLUTE.is_match(prefix) && title(Some(prefix)).is_some())
+                .then_some((None, episode, prefix, None))
+        })
+    } else {
+        None
+    };
+    let episode_marker = first
+        .map(|caps| {
+            let number = |i| caps.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
+            let file_season = number(1).or_else(|| number(3));
+            let episode = number(2)
+                .or_else(|| number(4))
+                .or_else(|| number(5))
+                .unwrap();
+            let prefix = stem[..caps.get(0).unwrap().start()].trim_end_matches(|c: char| {
+                c.is_whitespace() || matches!(c, '.' | '_' | '-' | '[' | '(')
+            });
+            (file_season, episode, prefix, title(parsed.episode_title()))
+        })
+        .or(bare);
+    let explicit_tv = episode_marker.is_some();
     if hints.kind == Some(Kind::Movie) && (explicit_tv || folder_season.is_some()) {
         return Err(conflict(
             "conflicting_type",
@@ -275,13 +308,7 @@ pub fn extract(
         ));
     }
     let observed_tv = explicit_tv || folder_season.is_some() || hints.season.is_some();
-    if let Some(caps) = first {
-        let number = |i| caps.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
-        let file_season = number(1).or_else(|| number(3));
-        let episode = number(2)
-            .or_else(|| number(4))
-            .or_else(|| number(5))
-            .unwrap();
+    if let Some((file_season, episode, prefix, episode_title)) = episode_marker {
         let seasons: Vec<_> = [file_season, folder_season, hints.season]
             .into_iter()
             .flatten()
@@ -305,11 +332,8 @@ pub fn extract(
             ));
         }
         evidence.coordinates = Some((season, episode));
-        evidence.episode_title = title(parsed.episode_title());
+        evidence.episode_title = episode_title;
         // Hunch can interpret a year in the episode title as the show premiere year.
-        let prefix = stem[..caps.get(0).unwrap().start()].trim_end_matches(|c: char| {
-            c.is_whitespace() || matches!(c, '.' | '_' | '-' | '[' | '(')
-        });
         if !prefix.is_empty() {
             let prefix_parsed = pipeline.run(prefix);
             evidence.title = title(prefix_parsed.title()).or_else(|| title(parsed.title()));

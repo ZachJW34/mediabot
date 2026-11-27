@@ -66,6 +66,14 @@
     "episodes": [{"id": 610, "season_number": 0, "episode_number": 1, "name": "Example Special"}]
   },
   "/3/search/tv|Bundle|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/tv/62745": {"name": "Is It Wrong to Try to Pick Up Girls in a Dungeon?", "id": 62745, "first_air_date": "2015-04-04"},
+  "/3/tv/62745/season/2": {
+    "season_number": 2,
+    "episodes": [
+      {"id": 6202, "season_number": 2, "episode_number": 2, "name": "Example Episode Two"},
+      {"id": 6209, "season_number": 2, "episode_number": 9, "name": "Example Episode Nine"}
+    ]
+  },
   "/3/search/tv|Andor|1": {
     "page": 1, "total_pages": 1,
     "results": [{"name": "Andor", "id": 701, "first_air_date": "2022-09-21"}]

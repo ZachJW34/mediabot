@@ -214,6 +214,71 @@ fn id_bypasses_title_search_but_not_episode_validation() {
 }
 
 #[test]
+fn bare_release_numbers_require_and_use_explicit_season_context() {
+    let (mut client, calls) = fixtures(None);
+    let path = "DanMachi II [BD 1080p x265 OPUS][Anipakku]/DanMachi II - 02 [BD 1080p x265 OPUS][Anipakku].mkv";
+    let hints = Hints {
+        kind: Some(Kind::Tv),
+        tmdb_id: Some(62745),
+        ..Hints::default()
+    };
+    let report = make_plan(&mut client, &[path], &hints);
+    assert_eq!(report.items[0].issues[0].code, "unsupported_numbering");
+    assert!(calls.borrow().is_empty());
+
+    let hints = Hints {
+        season: Some(2),
+        ..hints
+    };
+    let report = make_plan(
+        &mut client,
+        &[
+            path,
+            "DanMachi II - 09.mkv",
+            "DanMachi II - 99.mkv",
+            "DanMachi II - 00.mkv",
+            "DanMachi II - 02-03.mkv",
+            "DanMachi II - 01 - 02.mkv",
+            "DanMachi II - OVA [BD 1080p].mkv",
+            "DanMachi/Season 01/DanMachi II - 02.mkv",
+        ],
+        &hints,
+    );
+    for (item, episode) in report.items[..2].iter().zip([2, 9]) {
+        assert_eq!(item.status, Status::Matched, "{item:#?}");
+        assert!(
+            matches!(&item.metadata, Some(crate::model::ResolvedMedia::Episode {
+            season: 2, episode: n, ..
+        }) if *n == episode)
+        );
+    }
+    for (item, code) in report.items[2..].iter().zip([
+        "episode_not_found",
+        "invalid_episode",
+        "missing_episode",
+        "multi_episode",
+        "missing_episode",
+        "conflicting_season",
+    ]) {
+        assert_eq!(item.issues[0].code, code, "{item:#?}");
+        assert!(item.destination_path.is_none());
+    }
+    assert_eq!(*calls.borrow(), ["/3/tv/62745", "/3/tv/62745/season/2"]);
+
+    let report = make_plan(
+        &mut client,
+        &["TV/Severance (2022)/Season 01/Severance - 02 [1080p].mkv"],
+        &Hints::default(),
+    );
+    assert_eq!(
+        report.items[0].status,
+        Status::Matched,
+        "{:#?}",
+        report.items[0]
+    );
+}
+
+#[test]
 fn unsupported_paths_and_conflicts_never_call_provider() {
     let (mut client, calls) = fixtures(None);
     let report = make_plan(
