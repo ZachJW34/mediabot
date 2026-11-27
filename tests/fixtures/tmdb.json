@@ -1,0 +1,77 @@
+{
+  "/3/search/movie|Arrival|1": {
+    "page": 1,
+    "total_pages": 1,
+    "results": [
+      {"title": "The Arrival", "id": 101, "release_date": "1996-05-31", "popularity": 99},
+      {"title": "Arrival", "id": 102, "release_date": "2016-11-11", "popularity": 10}
+    ]
+  },
+  "/3/search/tv|Arrival|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/movie/102": {"title": "Arrival", "id": 102, "release_date": "2016-11-11"},
+  "/3/movie/103": {"title": "Film Without a Date", "id": 103, "release_date": ""},
+  "/3/search/movie|Dune|1": {
+    "page": 1,
+    "total_pages": 1,
+    "results": [
+      {"title": "Dune", "id": 203, "release_date": "2021-09-15", "popularity": 10},
+      {"title": "Dune", "id": 201, "release_date": "1984-12-14", "popularity": 99},
+      {"title": "Dune", "id": 202, "release_date": "2021-03-01", "popularity": 55}
+    ]
+  },
+  "/3/search/tv|Dune|1": {
+    "page": 1,
+    "total_pages": 1,
+    "results": [{"name": "Dune", "id": 204, "first_air_date": "2000-12-03"}]
+  },
+  "/3/search/movie|1917|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"title": "1917", "id": 301, "release_date": "2019-12-25"}]
+  },
+  "/3/search/tv|1917|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/search/movie|千と千尋の神隠し|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"title": "Spirited Away", "original_title": "千と千尋の神隠し", "id": 302, "release_date": "2001-07-20"}]
+  },
+  "/3/search/tv|千と千尋の神隠し|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/search/movie|Echo|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"title": "Echo", "id": 401, "release_date": "2024-02-02"}]
+  },
+  "/3/search/tv|Echo|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"name": "Echo", "id": 402, "first_air_date": "2024-01-09"}]
+  },
+  "/3/search/movie|Titanic|1": {
+    "page": 1, "total_pages": 3,
+    "results": [{"title": "Titanic", "id": 501, "release_date": "1997-12-19"}]
+  },
+  "/3/search/movie|Titanic|2": {"page": 2, "total_pages": 3, "results": []},
+  "/3/search/tv|Severance|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"name": "Severance", "id": 601, "first_air_date": "2022-02-18"}]
+  },
+  "/3/tv/601": {"name": "Severance", "id": 601, "first_air_date": "2022-02-18"},
+  "/3/tv/601/season/1": {
+    "season_number": 1,
+    "episodes": [
+      {"id": 611, "season_number": 1, "episode_number": 1, "name": "Good News About Hell"},
+      {"id": 612, "season_number": 1, "episode_number": 2, "name": "Half Loop"},
+      {"id": 613, "season_number": 1, "episode_number": 3, "name": "In Perpetuity"},
+      {"id": 614, "season_number": 1, "episode_number": 4, "name": "The You You Are"}
+    ]
+  },
+  "/3/tv/601/season/0": {
+    "season_number": 0,
+    "episodes": [{"id": 610, "season_number": 0, "episode_number": 1, "name": "Example Special"}]
+  },
+  "/3/search/tv|Bundle|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/search/tv|Andor|1": {
+    "page": 1, "total_pages": 1,
+    "results": [{"name": "Andor", "id": 701, "first_air_date": "2022-09-21"}]
+  },
+  "/3/tv/701/season/1": {
+    "season_number": 1,
+    "episodes": [{"id": 711, "season_number": 1, "episode_number": 4, "name": "Aldhani"}]
+  }
+}

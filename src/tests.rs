@@ -1,0 +1,395 @@
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+
+use serde_json::Value;
+
+use crate::{
+    format::{MOVIE_DEFAULT, TV_DEFAULT, Template},
+    matching::plan,
+    model::{Hints, Issue, Kind, PlanReport, Status},
+    tmdb::Tmdb,
+};
+
+type Calls = Rc<RefCell<Vec<String>>>;
+
+fn fixtures(cache: Option<std::path::PathBuf>) -> (Tmdb, Calls) {
+    let recorded: BTreeMap<String, Value> =
+        serde_json::from_str(include_str!("../tests/fixtures/tmdb.json")).unwrap();
+    let calls = Calls::default();
+    let sink = calls.clone();
+    let client = Tmdb::with_transport(
+        cache,
+        Some(Box::new(move |url| {
+            let params: BTreeMap<_, _> = url.query_pairs().collect();
+            assert_eq!(params.get("language").unwrap(), "en-US");
+            let route = if let Some(query) = params.get("query") {
+                assert_eq!(params.get("include_adult").unwrap(), "false");
+                format!("{}|{}|{}", url.path(), query, params.get("page").unwrap())
+            } else {
+                url.path().to_owned()
+            };
+            sink.borrow_mut().push(route.clone());
+            let data = recorded
+                .get(&route)
+                .ok_or_else(|| Issue::new("fixture_missing", route))?;
+            Ok(serde_json::to_vec(data).unwrap())
+        })),
+    );
+    (client, calls)
+}
+
+fn make_plan(client: &mut Tmdb, paths: &[&str], hints: &Hints) -> PlanReport {
+    let report = plan(
+        paths.iter().map(ToString::to_string).collect(),
+        hints,
+        &Template::parse(MOVIE_DEFAULT, false).unwrap(),
+        &Template::parse(TV_DEFAULT, true).unwrap(),
+        client,
+    );
+    for (item, source) in report.items.iter().zip(paths) {
+        assert_eq!(item.source_path, *source);
+    }
+    report
+}
+
+#[test]
+fn mixed_batch_uses_filename_parent_and_standard_numbering() {
+    let (mut client, calls) = fixtures(None);
+    let paths = [
+        "/nonexistent/Movies/Arrival.2016.1080p.BluRay.x264-GRP.MKV",
+        "TV/Severance (2022)/Season 01/S01E02.mkv",
+        "TV/Severance (2022)/Season 01/E03.mp4",
+        "Severance.1x04.1080p.WEB-DL.mkv",
+        "TV/Severance (2022)/Specials/E01.mkv",
+        "1917 (2019).mkv",
+        "千と千尋の神隠し (2001).mkv",
+    ];
+    let report = make_plan(&mut client, &paths, &Hints::default());
+    let expected = [
+        "Movies/Arrival (2016)/Arrival (2016).MKV",
+        "TV/Severance (2022)/Season 01/Severance - S01E02.mkv",
+        "TV/Severance (2022)/Season 01/Severance - S01E03.mp4",
+        "TV/Severance (2022)/Season 01/Severance - S01E04.mkv",
+        "TV/Severance (2022)/Season 00/Severance - S00E01.mkv",
+        "Movies/1917 (2019)/1917 (2019).mkv",
+        "Movies/Spirited Away (2001)/Spirited Away (2001).mkv",
+    ];
+    for (item, expected) in report.items.iter().zip(expected) {
+        assert_eq!(
+            item.destination_path.as_deref(),
+            Some(expected),
+            "{item:#?}"
+        );
+        assert_eq!(item.status, Status::Matched);
+    }
+    assert_eq!(
+        calls
+            .borrow()
+            .iter()
+            .filter(|route| *route == "/3/tv/601/season/1")
+            .count(),
+        1
+    );
+    assert_eq!(
+        calls
+            .borrow()
+            .iter()
+            .filter(|route| *route == "/3/search/tv|Severance|1")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn ties_missing_year_and_cross_type_competition_abstain() {
+    let (mut client, _) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &[
+            "Dune (2021).mkv",
+            "Arrival.mkv",
+            "Echo (2024).mkv",
+            "Severance.S01E99.mkv",
+            "Severance.S01E02.Totally Different Title.mkv",
+        ],
+        &Hints::default(),
+    );
+    for (item, (status, issue)) in report.items.iter().zip([
+        (Status::Ambiguous, "close_candidates"),
+        (Status::Unmatched, "insufficient_evidence"),
+        (Status::Ambiguous, "possible_tv_match"),
+        (Status::Unmatched, "episode_not_found"),
+        (Status::Ambiguous, "episode_title_conflict"),
+    ]) {
+        assert_eq!(item.status, status, "{item:#?}");
+        assert_eq!(item.issues[0].code, issue, "{item:#?}");
+        assert!(item.destination_path.is_none());
+    }
+    assert_eq!(
+        report.items[0]
+            .candidates
+            .iter()
+            .take(2)
+            .map(|c| c.tmdb_id)
+            .collect::<Vec<_>>(),
+        [202, 203]
+    );
+    let remake = make_plan(&mut client, &["Dune (1984).mkv"], &Hints::default());
+    assert_eq!(
+        remake.items[0].status,
+        Status::Matched,
+        "{:#?}",
+        remake.items[0]
+    );
+    let hinted = make_plan(
+        &mut client,
+        &["Echo (2024).mkv"],
+        &Hints {
+            kind: Some(Kind::Movie),
+            ..Hints::default()
+        },
+    );
+    assert_eq!(hinted.items[0].status, Status::Matched);
+}
+
+#[test]
+fn pagination_and_failed_lookup_do_not_act_like_empty_results() {
+    let (mut client, calls) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &["Titanic (1997).mkv"],
+        &Hints {
+            kind: Some(Kind::Movie),
+            ..Hints::default()
+        },
+    );
+    assert_eq!(report.items[0].status, Status::Ambiguous);
+    assert_eq!(report.items[0].issues[0].code, "search_truncated");
+    assert_eq!(
+        *calls.borrow(),
+        ["/3/search/movie|Titanic|1", "/3/search/movie|Titanic|2"]
+    );
+
+    let report = make_plan(
+        &mut client,
+        &["Unknown (2016).mkv", "Arrival (2016).mkv"],
+        &Hints::default(),
+    );
+    assert_eq!(report.items[0].status, Status::Error);
+    assert_eq!(report.items[0].issues[0].code, "fixture_missing");
+    assert_eq!(report.items[1].status, Status::Matched);
+}
+
+#[test]
+fn id_bypasses_title_search_but_not_episode_validation() {
+    let (mut client, calls) = fixtures(None);
+    let hints = Hints {
+        kind: Some(Kind::Tv),
+        tmdb_id: Some(601),
+        season: Some(1),
+        ..Hints::default()
+    };
+    let report = make_plan(&mut client, &["E02.mkv", "E99.mkv", "S02E02.mkv"], &hints);
+    assert_eq!(report.items[0].status, Status::Matched);
+    assert_eq!(report.items[0].score, None);
+    assert_eq!(report.items[1].issues[0].code, "episode_not_found");
+    assert_eq!(report.items[2].issues[0].code, "conflicting_season");
+    assert_eq!(*calls.borrow(), ["/3/tv/601", "/3/tv/601/season/1"]);
+
+    let hints = Hints {
+        kind: Some(Kind::Movie),
+        tmdb_id: Some(103),
+        ..Hints::default()
+    };
+    let report = make_plan(&mut client, &["untitled.mkv"], &hints);
+    assert_eq!(report.items[0].status, Status::Error);
+    assert_eq!(report.items[0].issues[0].code, "missing_template_value");
+    assert!(report.items[0].metadata.is_some());
+    let explicit_year = Hints {
+        year: Some(2020),
+        ..hints
+    };
+    let report = make_plan(&mut client, &["untitled.mkv"], &explicit_year);
+    assert_eq!(report.items[0].status, Status::Unmatched);
+    assert_eq!(report.items[0].issues[0].code, "year_unverified");
+}
+
+#[test]
+fn unsupported_paths_and_conflicts_never_call_provider() {
+    let (mut client, calls) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &[
+            "Show.S01E01E02.mkv",
+            "Show.S01E01-E03.mkv",
+            "Show.S01E01+02.mkv",
+            "Show.S01E01.S01E02.mkv",
+            "Show_S01E01_S01E02.mkv",
+            "Show.E02.mkv",
+            "Daily.2024.02.15.mkv",
+            "[Group] Naruto - 012 [1080p].mkv",
+            "Severance/Season 02/S01E02.mkv",
+            "Severance/Extras/S01E02.mkv",
+            "Severance/Extras/Season 01/S01E02.mkv",
+            "sample.mkv",
+            "Arrival.srt",
+            "TV/Season 01/",
+            "Show.S٠١E٠٢.mkv",
+        ],
+        &Hints::default(),
+    );
+    let expected = [
+        "multi_episode",
+        "multi_episode",
+        "multi_episode",
+        "multi_episode",
+        "multi_episode",
+        "missing_season",
+        "unsupported_numbering",
+        "unsupported_numbering",
+        "conflicting_season",
+        "extra_or_disc",
+        "extra_or_disc",
+        "extra_or_disc",
+        "unsupported_extension",
+        "invalid_source",
+    ];
+    for (item, code) in report.items.iter().zip(expected) {
+        assert_eq!(item.issues[0].code, code, "{item:#?}");
+    }
+    assert!(report.items[expected.len()].destination_path.is_none());
+    assert!(
+        calls.borrow().iter().all(|route| route.contains("٠")),
+        "{:?}",
+        calls.borrow()
+    );
+}
+
+#[test]
+fn batch_inference_is_local_and_order_independent() {
+    let (mut client, _) = fixtures(None);
+    let paths = [
+        "Bundle/Severance.S01E01.mkv",
+        "Bundle/Severance.S01E02.mkv",
+        "Bundle/S01E03.mkv",
+        "Downloads/S01E04.mkv",
+    ];
+    let report = make_plan(&mut client, &paths, &Hints::default());
+    assert_eq!(
+        report.items[2].status,
+        Status::Matched,
+        "{:#?}",
+        report.items
+    );
+    assert_eq!(report.items[2].issues[0].code, "batch_consensus");
+    assert_eq!(report.items[3].status, Status::Unmatched);
+    let (mut client, _) = fixtures(None);
+    let reversed = make_plan(
+        &mut client,
+        &paths.into_iter().rev().collect::<Vec<_>>(),
+        &Hints::default(),
+    );
+    for (a, b) in report.items.iter().zip(reversed.items.iter().rev()) {
+        assert_eq!(
+            serde_json::to_value(a).unwrap(),
+            serde_json::to_value(b).unwrap()
+        );
+    }
+    let mixed = make_plan(
+        &mut client,
+        &[
+            "Bundle/Severance.S01E01.mkv",
+            "Bundle/Severance.S01E02.mkv",
+            "Bundle/S01E03.mkv",
+            "Bundle/Andor.S01E04.mkv",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(mixed.items[2].status, Status::Unmatched);
+    let duplicate_encodes = make_plan(
+        &mut client,
+        &[
+            "Bundle/Severance.S01E01.mkv",
+            "Bundle/Severance.S01E01.mp4",
+            "Bundle/S01E03.mkv",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(duplicate_encodes.items[2].status, Status::Unmatched);
+    let conflicting_season = make_plan(
+        &mut client,
+        &[
+            "Bundle/Season 01/Severance.S01E01.mkv",
+            "Bundle/Season 01/Severance.S01E02.mkv",
+            "Bundle/Season 01/S01E03.mkv",
+            "Bundle/Season 01/Severance.S02E04.mkv",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(conflicting_season.items[2].status, Status::Unmatched);
+    assert_eq!(
+        conflicting_season.items[3].issues[0].code,
+        "conflicting_season"
+    );
+}
+
+#[test]
+fn trustworthy_folder_years_help_but_conflicts_block_batch_inference() {
+    let (mut client, _) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &[
+            "Movies/Arrival (2016)/Arrival.mkv",
+            "Movies/Arrival (1996)/Arrival (2016).mp4",
+            "TV/Severance (2022)/Season 01/Severance.S01E02.Half.Loop.1080p.mkv",
+            "Bundle/Severance (2022).S01E01.mkv",
+            "Bundle/Severance (2022).S01E02.mp4",
+            "Bundle/Severance (2021).S01E04.mkv",
+            "Bundle/S01E03.mkv",
+        ],
+        &Hints::default(),
+    );
+    assert_eq!(report.items[0].score, Some(95));
+    assert_eq!(report.items[1].issues[0].code, "conflicting_year");
+    assert_eq!(
+        report.items[2].status,
+        Status::Matched,
+        "{:#?}",
+        report.items[2]
+    );
+    assert_eq!(report.items[6].status, Status::Unmatched);
+}
+
+#[test]
+fn explicit_search_hints_only_make_claims_backed_by_metadata() {
+    let (mut client, _) = fixtures(None);
+    let hints = Hints {
+        kind: Some(Kind::Movie),
+        title: Some("Arrival".into()),
+        year: Some(2016),
+        ..Hints::default()
+    };
+    let report = make_plan(
+        &mut client,
+        &["unlabeled.mkv", "Arrival (1996).mkv"],
+        &hints,
+    );
+    assert_eq!(report.items[0].score, Some(90));
+    assert_eq!(report.items[1].issues[0].code, "conflicting_year");
+}
+
+#[test]
+fn collisions_clear_every_destination_but_preserve_metadata() {
+    let (mut client, _) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &["Arrival (2016).MKV", "Arrival (2016).mkv"],
+        &Hints::default(),
+    );
+    for item in &report.items {
+        assert_eq!(item.status, Status::Error);
+        assert_eq!(item.issues[0].code, "destination_collision");
+        assert!(item.destination_path.is_none());
+        assert!(item.metadata.is_some());
+        assert_eq!(item.score, Some(90));
+    }
+}
