@@ -94,3 +94,4 @@ See [Releasing](docs/releasing.md) for local packaging, GitHub Releases, and the
 Metadata is provided by [TMDB](https://www.themoviedb.org). **This product uses the TMDB API but is not endorsed or certified by TMDB.** See [Credits](CREDITS.md) or run `mediabot credits`.
 
 [<img src="assets/tmdb-logo.svg" width="92" alt="The Movie Database (TMDB)">](https://www.themoviedb.org)
+# mediabot
