@@ -371,6 +371,41 @@ fn unsupported_paths_and_conflicts_never_call_provider() {
 }
 
 #[test]
+fn revision_suffix_preserves_the_episode_and_requires_season_context() {
+    let (mut client, calls) = fixtures(None);
+    let path = "[sam] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III - 02v2 [BD 1080p FLAC] [43CDBF15].mkv";
+    let no_season = Hints {
+        kind: Some(Kind::Tv),
+        tmdb_id: Some(601),
+        ..Hints::default()
+    };
+    let report = make_plan(&mut client, &[path], &no_season);
+    assert_eq!(report.items[0].issues[0].code, "unsupported_numbering");
+    assert!(calls.borrow().is_empty());
+
+    let hints = Hints {
+        season: Some(1),
+        ..no_season
+    };
+    let report = make_plan(
+        &mut client,
+        &[path, "Show - 02v2-03.mkv", "Show - 03V12.mkv"],
+        &hints,
+    );
+    for (index, episode) in [(0, 2), (2, 3)] {
+        let item = &report.items[index];
+        assert!(
+            matches!(&item.metadata, Some(crate::model::ResolvedMedia::Episode {
+                season: 1, episode: n, ..
+            }) if *n == episode),
+            "{item:#?}"
+        );
+        assert_eq!(item.status, Status::Matched);
+    }
+    assert!(report.items[1].destination_path.is_none());
+}
+
+#[test]
 fn batch_inference_is_local_and_order_independent() {
     let (mut client, _) = fixtures(None);
     let paths = [

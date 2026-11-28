@@ -21,9 +21,10 @@ static SEASON_ONLY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:^|[ ._\[\(-])(?:s\d{1,4}|season[ ._-]+\d{1,4})(?:$|[ ._\])_-])").unwrap()
 });
 static ABSOLUTE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|\s)[-–]\s*\d{1,3}(?:v\d+)?(?:$|[ ._\[\(])").unwrap());
-static BARE_EPISODE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(.+?)\s+[-–]\s+([0-9]{1,3})(?:\s*\[[^\[\]]+\])*\s*$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?:^|\s)[-–]\s*\d{1,3}(?:[vV]\d+)?(?:$|[ ._\[\(])").unwrap());
+static BARE_EPISODE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?)\s+[-–]\s+([0-9]{1,3})(?:[vV][0-9]+)?(?:\s*\[[^\[\]]+\])*\s*$").unwrap()
+});
 static EXTRA_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:sample\d*|trailer\d*|featurette\d*)(?:$|[ ._-])|(?:^|[._ -])(?:sample|trailer|featurette)$").unwrap()
 });

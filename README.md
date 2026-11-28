@@ -6,11 +6,11 @@ Mediabot is a CLI for planning movie and TV paths with TMDB metadata. It reads p
 
 Releases target **Linux x86-64 with glibc 2.35 or newer** (Ubuntu 22.04 baseline; not Alpine/musl). No Rust installation or TMDB token is needed to install or run `mediabot --help`.
 
-Once `v0.1.0` is available on [GitHub Releases](https://github.com/ZachJW34/mediabot/releases), run this from an empty download directory:
+Pick a published tag from [GitHub Releases](https://github.com/ZachJW34/mediabot/releases) and run this from an empty download directory:
 
 ```sh
 repo=ZachJW34/mediabot
-version=v0.1.0
+version=v0.1.1
 base="https://github.com/$repo/releases/download/$version"
 
 curl -fLO "$base/mediabot-linux-x86_64.tar.gz" &&
@@ -70,7 +70,7 @@ Both templates support `{tmdb_id}` (the movie or show ID); TV also supports `{ep
 
 - `--offline` reads existing cache entries without a token and warns on stale entries. `--cache-dir` overrides the default OS cache directory under `mediabot`; `--no-cache` disables disk access to the cache entirely. Cached responses are considered fresh for seven days online.
 - Matching favors precision. A movie normally needs a title and year; a TV file needs a single episode in TMDB's standard season order. Ambiguous results, truncated searches, and metadata failures are not treated as matches. For a known title that won't resolve, retry with a typed `--tmdb-id`.
-- Filenames like `Title - 02 [1080p].mkv` can be treated as season-relative only with `--season` or an explicit season folder. For example, `mediabot plan --type tv --tmdb-id 62745 --season 2 -- 'DanMachi II - 02 [BD 1080p].mkv'` plans episode 2 of season 2. Mediabot does not infer the season from `II`.
+- Filenames like `Title - 02 [1080p].mkv` and `Title - 02v2 [1080p].mkv` can be treated as season-relative only with `--season` or an explicit season folder. The `v2` is a release revision, not part of the episode number. For example, `mediabot plan --type tv --tmdb-id 62745 --season 3 -- 'DanMachi III - 02v2 [BD 1080p].mkv'` plans episode 2 of season 3. Mediabot does not infer the season from `III`.
 - Multi-episode files, date-based and absolute episode numbering, alternate orders, extras, external audio, and disc layouts aren't supported. A valid episode number does not prove that your release uses TMDB's ordering.
 
 ## External subtitles

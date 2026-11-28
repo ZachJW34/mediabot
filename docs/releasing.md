@@ -35,8 +35,8 @@ corruption; it is not a signature.
 3. Push a version tag that matches `Cargo.toml`, for example:
 
    ```sh
-   git tag -a v0.1.0 -m 'Mediabot v0.1.0'
-   git push origin v0.1.0
+   git tag -a v0.1.1 -m 'Mediabot v0.1.1'
+   git push origin v0.1.1
    ```
 
    [The tag workflow](../.github/workflows/release.yml) runs offline tests,
