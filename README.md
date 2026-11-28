@@ -2,7 +2,27 @@
 
 Mediabot is a CLI for planning movie and TV paths with TMDB metadata. It reads path strings, not media files. It never lists directories or moves, probes, or renames anything. Only the optional metadata cache is written to disk.
 
-## Build and run
+## Install on Linux
+
+Releases target **Linux x86-64 with glibc 2.35 or newer** (Ubuntu 22.04 baseline; not Alpine/musl). No Rust installation or TMDB token is needed to install or run `mediabot --help`.
+
+When a release is available, substitute the GitHub owner and repository below, and run this from an empty download directory:
+
+```sh
+repo=OWNER/REPO
+version=v0.1.0
+base="https://github.com/$repo/releases/download/$version"
+
+curl -fLO "$base/mediabot-linux-x86_64.tar.gz" &&
+  curl -fLO "$base/SHA256SUMS" &&
+  sha256sum -c SHA256SUMS &&
+  tar -xzf mediabot-linux-x86_64.tar.gz &&
+  install -Dm755 mediabot "$HOME/.local/bin/mediabot"
+```
+
+Run `"$HOME/.local/bin/mediabot" --help`, or add `~/.local/bin` to your `PATH`.
+
+## Build from source
 
 With Rust 1.88 or later:
 
@@ -11,7 +31,9 @@ cargo build --release --locked
 ./target/release/mediabot plan --help
 ```
 
-For live lookups, set your [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) as `TMDB_READ_TOKEN` in your environment. Don't put the token in a command argument or check it into source control.
+## Usage
+
+For live lookups, set your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) as `TMDB_READ_TOKEN` in your environment. Don’t put the token in a command argument, binary, or Git history. If you keep it in a local `.env` as `export TMDB_READ_TOKEN='…'`, source that file in your shell before running Mediabot; the CLI does not load it automatically.
 
 ```sh
 mediabot plan -- 'Arrival (2016).mkv' 'TV/Severance (2022)/Season 01/S01E02.mkv'
@@ -65,6 +87,10 @@ Subtitle rows use `sidecar_of` to identify the source video when the pairing is 
 
 Run `cargo fetch --locked` once to fetch dependencies, then `cargo test --locked --offline`. Tests use hand-authored TMDB response fixtures and do not contact TMDB by default. With a token set, you can opt in to a real request using `cargo test --locked live_tmdb_smoke -- --ignored`. The [MVP plan](docs/mvp-plan.md) describes the matching and formatting rules.
 
+See [Releasing](docs/releasing.md) for local packaging, GitHub Releases, and the publication checklist. The source code is [MIT licensed](LICENSE).
+
 ## Credits
 
-Metadata is provided by [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB. See also `mediabot credits` and [TMDB's API attribution and licensing FAQ](https://developer.themoviedb.org/docs/faq).
+Metadata is provided by [TMDB](https://www.themoviedb.org). **This product uses the TMDB API but is not endorsed or certified by TMDB.** See [Credits](CREDITS.md) or run `mediabot credits`.
+
+[<img src="assets/tmdb-logo.svg" width="92" alt="The Movie Database (TMDB)">](https://www.themoviedb.org)

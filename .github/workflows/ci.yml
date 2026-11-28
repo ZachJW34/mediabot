@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 fetch --locked
+      - run: cargo +1.88.0 fmt --check
+      - run: cargo +1.88.0 test --locked --offline
+      - run: cargo +1.88.0 clippy --locked --offline --all-targets -- -D warnings

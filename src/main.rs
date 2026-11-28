@@ -97,7 +97,8 @@ fn main() -> ExitCode {
         Command::Credits => {
             println!(
                 "Metadata from TMDB (https://www.themoviedb.org).\n\
-                 This product uses the TMDB API but is not endorsed or certified by TMDB."
+                 This product uses the TMDB API but is not endorsed or certified by TMDB.\n\
+                 See CREDITS.md and assets/tmdb-logo.svg in the release archive."
             );
             ExitCode::SUCCESS
         }
