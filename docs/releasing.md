@@ -24,25 +24,22 @@ corruption; it is not a signature.
 
 ## Publish when ready
 
-1. Confirm the copyright holder in `LICENSE`, and review all files and Git
-   history before making the repository public. `.env` and `.env.*` files are
-   ignored, but `.gitignore` does not remove tracked files or history. If a
-   secret was ever committed, rotate it. Never upload a token or cache as a
-   release artifact.
-2. Commit the release setup and push to [ZachJW34/mediabot](https://github.com/ZachJW34/mediabot).
-   Start private if you want to test the pipeline first. Anonymous
-   `curl` downloads only work once the repository and release are public.
-3. Push a version tag that matches `Cargo.toml`, for example:
+Commit the changes you want to release on `main`, then run the script with
+the next version (without the `v` prefix):
 
-   ```sh
-   git tag -a v0.1.1 -m 'Mediabot v0.1.1'
-   git push origin v0.1.1
-   ```
+```sh
+bash scripts/release.sh 0.1.2
+```
 
-   [The tag workflow](../.github/workflows/release.yml) runs offline tests,
-   builds and checks the archive, then publishes it with `SHA256SUMS`. It uses
-   GitHub's built-in workflow token and does not need a TMDB token.
-4. Check the download and the binary on your deployment machine.
+The script updates `Cargo.toml` and `Cargo.lock`, checks formatting and runs
+tests, creates a release commit and annotated tag, and pushes both to `origin`
+in one operation. If the push fails, resolve the cause and rerun with the
+same version to retry the existing release commit and tag.
+
+[The tag workflow](../.github/workflows/release.yml) runs offline tests,
+builds and checks the archive, then publishes it with `SHA256SUMS` and
+marks it as GitHub's **Latest** release. It uses GitHub's built-in workflow
+token and does not need a TMDB token.
 
 ## TMDB attribution
 
