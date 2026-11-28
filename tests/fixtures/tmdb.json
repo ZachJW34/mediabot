@@ -78,6 +78,22 @@
     "page": 1, "total_pages": 1,
     "results": [{"name": "Andor", "id": 701, "first_air_date": "2022-09-21"}]
   },
+  "/3/search/tv|Solo Leveling|1": {
+    "page": 1,
+    "total_pages": 1,
+    "results": [{"name": "Solo Leveling", "id": 127532, "first_air_date": "2024-01-07"}]
+  },
+  "/3/tv/127532": {"name": "Solo Leveling", "id": 127532, "first_air_date": "2024-01-07"},
+  "/3/tv/127532/season/1": {
+    "season_number": 1,
+    "episodes": [
+      {"id": 12753201, "season_number": 1, "episode_number": 1, "name": "I'm Used to It"},
+      {"id": 12753203, "season_number": 1, "episode_number": 3, "name": "It’s Like a Game"},
+      {"id": 12753204, "season_number": 1, "episode_number": 4, "name": "I've Gotta Get Stronger"},
+      {"id": 12753207, "season_number": 1, "episode_number": 7, "name": "Let's See How Far I Can Go"},
+      {"id": 12753209, "season_number": 1, "episode_number": 9, "name": "You've Been Hiding Your Skills"}
+    ]
+  },
   "/3/tv/701/season/1": {
     "season_number": 1,
     "episodes": [{"id": 711, "season_number": 1, "episode_number": 4, "name": "Aldhani"}]

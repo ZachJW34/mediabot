@@ -329,8 +329,18 @@ fn decide(
 }
 
 fn episode_title_conflicts(evidence: &Evidence, episode: &EpisodeInfo) -> bool {
-    matches!((&evidence.episode_title, &episode.name),
-        (Some(a), Some(b)) if !normalize(a).is_empty() && !normalize(b).is_empty() && normalize(a) != normalize(b))
+    let (Some(parsed), Some(canonical)) = (&evidence.episode_title, &episode.name) else {
+        return false;
+    };
+    let parsed_normalized = normalize(parsed);
+    let canonical_normalized = normalize(canonical);
+    // Release filenames often omit apostrophes instead of replacing them
+    // with separators: "Im Used to It" is the same title as "I'm Used to It".
+    let without_apostrophes = |title: &str| normalize(&title.replace(['\'', '’', '‘'], ""));
+    !parsed_normalized.is_empty()
+        && !canonical_normalized.is_empty()
+        && parsed_normalized != canonical_normalized
+        && without_apostrophes(parsed) != without_apostrophes(canonical)
 }
 
 fn resolve_id(

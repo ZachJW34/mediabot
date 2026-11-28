@@ -412,6 +412,42 @@ fn explicit_episode_markers_allow_release_revisions() {
 }
 
 #[test]
+fn episode_titles_allow_omitted_apostrophes_but_still_reject_wrong_order() {
+    let (mut client, _) = fixtures(None);
+    let paths = [
+        "Solo Leveling - S01E01 - Im Used to It - 2160p HDR Ai Upscale -Mesc.mkv",
+        "Solo Leveling - S01E03 - Its Like a Game - 2160p HDR Ai Upscale -Mesc.mkv",
+        "Solo Leveling - S01E04 - Ive Gotta Get Stronger - 2160p HDR Ai Upscale -Mesc.mkv",
+        "Solo Leveling - S01E07 - Lets See How Far I Can Go - 2160p HDR Ai Upscale -Mesc.mkv",
+        "Solo Leveling - S01E09 - Youve Been Hiding Your Skills - 2160p HDR Ai Upscale -Mesc.mkv",
+        "Solo Leveling - S01E01 - Its Like a Game - 2160p HDR Ai Upscale -Mesc.mkv",
+    ];
+    for hints in [
+        Hints::default(),
+        Hints {
+            kind: Some(Kind::Tv),
+            tmdb_id: Some(127532),
+            ..Hints::default()
+        },
+    ] {
+        let report = make_plan(&mut client, &paths, &hints);
+        for (item, episode) in report.items[..5].iter().zip([1, 3, 4, 7, 9]) {
+            assert_eq!(item.status, Status::Matched, "{item:#?}");
+            assert!(
+                item.destination_path
+                    .as_ref()
+                    .is_some_and(|path| path.ends_with(&format!("S01E{episode:02}.mkv"))),
+                "{item:#?}"
+            );
+        }
+        let wrong_order = &report.items[5];
+        assert_eq!(wrong_order.status, Status::Ambiguous, "{wrong_order:#?}");
+        assert_eq!(wrong_order.issues[0].code, "episode_title_conflict");
+        assert!(wrong_order.destination_path.is_none());
+    }
+}
+
+#[test]
 fn revision_suffix_preserves_the_episode_and_requires_season_context() {
     let (mut client, calls) = fixtures(None);
     let path = "[sam] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III - 02v2 [BD 1080p FLAC] [43CDBF15].mkv";
