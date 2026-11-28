@@ -6,10 +6,10 @@ Mediabot is a CLI for planning movie and TV paths with TMDB metadata. It reads p
 
 Releases target **Linux x86-64 with glibc 2.35 or newer** (Ubuntu 22.04 baseline; not Alpine/musl). No Rust installation or TMDB token is needed to install or run `mediabot --help`.
 
-When a release is available, substitute the GitHub owner and repository below, and run this from an empty download directory:
+Once `v0.1.0` is available on [GitHub Releases](https://github.com/ZachJW34/mediabot/releases), run this from an empty download directory:
 
 ```sh
-repo=OWNER/REPO
+repo=ZachJW34/mediabot
 version=v0.1.0
 base="https://github.com/$repo/releases/download/$version"
 

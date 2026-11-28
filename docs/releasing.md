@@ -29,8 +29,8 @@ corruption; it is not a signature.
    ignored, but `.gitignore` does not remove tracked files or history. If a
    secret was ever committed, rotate it. Never upload a token or cache as a
    release artifact.
-2. Commit the release setup and push to a GitHub repository under your
-   account. Start private if you want to test the pipeline first. Anonymous
+2. Commit the release setup and push to [ZachJW34/mediabot](https://github.com/ZachJW34/mediabot).
+   Start private if you want to test the pipeline first. Anonymous
    `curl` downloads only work once the repository and release are public.
 3. Push a version tag that matches `Cargo.toml`, for example:
 
@@ -42,8 +42,7 @@ corruption; it is not a signature.
    [The tag workflow](../.github/workflows/release.yml) runs offline tests,
    builds and checks the archive, then publishes it with `SHA256SUMS`. It uses
    GitHub's built-in workflow token and does not need a TMDB token.
-4. Check the download and the binary on your deployment machine. Change the
-   repository placeholder in the README install example once the public URL is known.
+4. Check the download and the binary on your deployment machine.
 
 ## TMDB attribution
 
