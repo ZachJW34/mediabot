@@ -1,6 +1,6 @@
 [package]
 name = "mediabot"
-version = "0.1.1"
+version = "0.1.2"
 description = "Plan movie and TV file destinations using TMDB metadata"
 repository = "https://github.com/ZachJW34/mediabot"
 readme = "README.md"
