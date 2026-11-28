@@ -376,6 +376,42 @@ fn unsupported_paths_and_conflicts_never_call_provider() {
 }
 
 #[test]
+fn explicit_episode_markers_allow_release_revisions() {
+    let (mut client, _) = fixtures(None);
+    let report = make_plan(
+        &mut client,
+        &[
+            "[Judas] Koukaku Kidoutai - S01E01v2.mkv",
+            "Severance - 1x02V3 [1080p].mkv",
+            "Severance/Season 01/E03v4.mkv",
+            "Severance - S01E04v2E05.mkv",
+            "Severance - S01E04v2-05v3.mkv",
+            "Severance - S01E04-05v2.mkv",
+            "Severance - S01E04v2extra.mkv",
+        ],
+        &Hints {
+            kind: Some(Kind::Tv),
+            tmdb_id: Some(601),
+            ..Hints::default()
+        },
+    );
+    for (item, episode) in report.items[..3].iter().zip(1..=3) {
+        assert_eq!(item.status, Status::Matched, "{item:#?}");
+        assert!(
+            matches!(&item.metadata, Some(crate::model::ResolvedMedia::Episode {
+                season: 1, episode: n, ..
+            }) if *n == episode),
+            "{item:#?}"
+        );
+    }
+    for item in &report.items[3..6] {
+        assert_eq!(item.issues[0].code, "multi_episode", "{item:#?}");
+        assert!(item.destination_path.is_none());
+    }
+    assert!(report.items[6].destination_path.is_none());
+}
+
+#[test]
 fn revision_suffix_preserves_the_episode_and_requires_season_context() {
     let (mut client, calls) = fixtures(None);
     let path = "[sam] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III - 02v2 [BD 1080p FLAC] [43CDBF15].mkv";

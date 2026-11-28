@@ -6,14 +6,17 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::model::{Hints, Issue, Kind, Status};
 
+#[cfg(test)]
+mod tests;
+
 static COORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)s([0-9]{1,4})[ ._-]*e([0-9]{1,4})|([0-9]{1,4})x([0-9]{1,4})|e(?:p)?([0-9]{1,4})",
+        r"(?i)(?:s([0-9]{1,4})[ ._-]*e([0-9]{1,4})|([0-9]{1,4})x([0-9]{1,4})|e(?:p)?([0-9]{1,4}))(?:v[0-9]+)?",
     )
     .unwrap()
 });
 static CONTINUATION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:e\d|[ ._]*[-+&][ ._]*(?:s\d+e|e|x)?\d+(?:\b|_))").unwrap()
+    Regex::new(r"(?i)^(?:e\d|[ ._]*[-+&][ ._]*(?:s\d+e|e|x)?\d+(?:v[0-9]+)?(?:\b|_))").unwrap()
 });
 static SEASON_FOLDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^season[ ._-]+(\d{1,4})$").unwrap());
