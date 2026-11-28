@@ -250,7 +250,12 @@ fn bare_release_numbers_require_and_use_explicit_season_context() {
         ..Hints::default()
     };
     let report = make_plan(&mut client, &[path], &hints);
-    assert_eq!(report.items[0].issues[0].code, "unsupported_numbering");
+    assert_eq!(report.items[0].issues[0].code, "missing_season");
+    assert!(
+        report.items[0].issues[0]
+            .message
+            .contains("Episode 2 found")
+    );
     assert!(calls.borrow().is_empty());
 
     let hints = Hints {
@@ -351,7 +356,7 @@ fn unsupported_paths_and_conflicts_never_call_provider() {
         "multi_episode",
         "missing_season",
         "unsupported_numbering",
-        "unsupported_numbering",
+        "missing_season",
         "conflicting_season",
         "extra_or_disc",
         "extra_or_disc",
@@ -380,7 +385,7 @@ fn revision_suffix_preserves_the_episode_and_requires_season_context() {
         ..Hints::default()
     };
     let report = make_plan(&mut client, &[path], &no_season);
-    assert_eq!(report.items[0].issues[0].code, "unsupported_numbering");
+    assert_eq!(report.items[0].issues[0].code, "missing_season");
     assert!(calls.borrow().is_empty());
 
     let hints = Hints {

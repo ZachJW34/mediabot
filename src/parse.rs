@@ -270,11 +270,10 @@ pub fn extract(
         extension: extension.map(str::to_owned),
         ..Evidence::default()
     };
-    // A bare release number can be absolute or season-relative. Only interpret it
-    // as season-relative when the caller or an explicit season folder supplies context.
+    // Recognize a bare release number, but require explicit season context below
+    // before treating it as season-relative.
     let bare = if first.is_none()
         && hints.kind != Some(Kind::Movie)
-        && (folder_season.is_some() || hints.season.is_some())
         && parsed.date().is_none()
         && !SEASON_ONLY.is_match(stem)
     {
@@ -320,18 +319,21 @@ pub fn extract(
                 "filename, folder, or hint specifies a different season",
             ));
         }
-        let Some(&season) = seasons.first() else {
-            return Err(unsupported(
-                "missing_season",
-                "an episode-only marker needs a season folder or --season",
-            ));
-        };
         if episode == 0 {
             return Err(unsupported(
                 "invalid_episode",
                 "episode number must be positive",
             ));
         }
+        let Some(&season) = seasons.first() else {
+            return Err((
+                Status::Unsupported,
+                Issue::new(
+                    "missing_season",
+                    format!("Episode {episode} found; supply --season or use a season folder"),
+                ),
+            ));
+        };
         evidence.coordinates = Some((season, episode));
         evidence.episode_title = episode_title;
         // Hunch can interpret a year in the episode title as the show premiere year.
