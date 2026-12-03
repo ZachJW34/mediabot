@@ -88,7 +88,7 @@ Subtitle rows use `sidecar_of` to identify the source video when the pairing is 
 
 Run `cargo fetch --locked` once to fetch dependencies, then `cargo test --locked --offline`. Tests use hand-authored TMDB response fixtures and do not contact TMDB by default. With a token set, you can opt in to a real request using `cargo test --locked live_tmdb_smoke -- --ignored`. The [MVP plan](docs/mvp-plan.md) describes the matching and formatting rules.
 
-Keep filename regressions in [`tests/fixtures/naming.json`](tests/fixtures/naming.json). Each case records the original path, an optional `season` hint, and the expected coordinates, issue code, or `no_episode`. The parser tests also generate combinations of marker styles, release revisions, and tags, and check that episode ranges never become single-episode matches. Run them with `cargo test --locked --offline parse::tests`.
+Keep filename regressions in [`tests/fixtures/naming.json`](tests/fixtures/naming.json). Each case records the original path, an optional `season` hint, and the expected coordinates, issue code, or `no_episode`. Add `episode_title` to check the extracted title as well. The parser tests also generate combinations of marker styles, release revisions, and tags, and check that episode ranges never become single-episode matches. Run them with `cargo test --locked --offline parse::tests`.
 
 See [Releasing](docs/releasing.md) for local packaging, GitHub Releases, and the publication checklist. The source code is [MIT licensed](LICENSE).
 

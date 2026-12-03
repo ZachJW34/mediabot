@@ -28,6 +28,11 @@ static ABSOLUTE: LazyLock<Regex> =
 static BARE_EPISODE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(.+?)\s+[-–]\s+([0-9]{1,3})(?:[vV][0-9]+)?(?:\s*\[[^\[\]]+\])*\s*$").unwrap()
 });
+static EPISODE_TITLE_SEPARATOR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s+[-–]\s+").unwrap());
+static RELEASE_TAIL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\s+[-–]\s+(?:[0-9]{3,4}[pi]|[248]k)(?:$|[\s._\[\]-])").unwrap()
+});
 static EXTRA_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:sample\d*|trailer\d*|featurette\d*)(?:$|[ ._-])|(?:^|[._ -])(?:sample|trailer|featurette)$").unwrap()
 });
@@ -300,7 +305,21 @@ pub fn extract(
             let prefix = stem[..caps.get(0).unwrap().start()].trim_end_matches(|c: char| {
                 c.is_whitespace() || matches!(c, '.' | '_' | '-' | '[' | '(')
             });
-            (file_season, episode, prefix, title(parsed.episode_title()))
+            // A delimited title can contain words or part numbers that the
+            // general release parser treats as tags (e.g. "Festival" or "(2)").
+            let after = &stem[caps.get(0).unwrap().end()..];
+            let delimited_title = EPISODE_TITLE_SEPARATOR.find(after).and_then(|separator| {
+                let tail = &after[separator.end()..];
+                RELEASE_TAIL
+                    .find(tail)
+                    .map(|release| &tail[..release.start()])
+            });
+            (
+                file_season,
+                episode,
+                prefix,
+                title(delimited_title).or_else(|| title(parsed.episode_title())),
+            )
         })
         .or(bare);
     let explicit_tv = episode_marker.is_some();

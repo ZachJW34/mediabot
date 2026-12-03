@@ -20,5 +20,13 @@
   {"path":"Show/Extras/Season 01/S01E07v2.mkv","expect":{"issue":"extra_or_disc"}},
   {"path":"Arrival (2016) [1080p x265].mkv","expect":"no_episode"},
   {"path":"Danmachi IV (S04) [BD].7z","expect":{"issue":"unsupported_extension"}},
-  {"path":"TV/Season 01/","expect":{"issue":"invalid_source"}}
+  {"path":"TV/Season 01/","expect":{"issue":"invalid_source"}},
+  {"path":"Jujutsu Kaisen - S02E07 - Evening Festival - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,7]},"episode_title":"Evening Festival"},
+  {"path":"Jujutsu Kaisen - S02E15 - Fluctuations (2) - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,15]},"episode_title":"Fluctuations (2)"},
+  {"path":"Jujutsu Kaisen - S02E17 - Thunderclap (2) - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,17]},"episode_title":"Thunderclap (2)"},
+  {"path":"Jujutsu Kaisen - S02E19 - Right and Wrong (2) - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,19]},"episode_title":"Right and Wrong (2)"},
+  {"path":"Jujutsu Kaisen - S02E20 - Right and Wrong (3) - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,20]},"episode_title":"Right and Wrong (3)"},
+  {"path":"Jujutsu Kaisen - S02E22 - Metamorphosis (2) - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,22]},"episode_title":"Metamorphosis (2)"},
+  {"path":"Jujutsu Kaisen - S02E09 - Shibuya Incident - Gate, Open - 2160p HDR Ai Upscale -Mesc.mkv","expect":{"episode":[2,9]},"episode_title":"Shibuya Incident - Gate, Open"},
+  {"path":"Show - S01E02v2 – A Title (2) – 1080p WEB-DL.mkv","expect":{"episode":[1,2]},"episode_title":"A Title (2)"}
 ]

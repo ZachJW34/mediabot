@@ -15,20 +15,24 @@ enum Expected {
 struct NamingCase {
     path: String,
     season: Option<u32>,
+    episode_title: Option<String>,
     expect: Expected,
 }
 
-fn outcome(pipeline: &Pipeline, path: &str, season: Option<u32>) -> Expected {
+fn outcome(pipeline: &Pipeline, path: &str, season: Option<u32>) -> (Expected, Option<String>) {
     let hints = Hints {
         season,
         ..Hints::default()
     };
     match extract(pipeline, path, &hints) {
-        Ok(evidence) => match evidence.coordinates {
-            Some((season, episode)) => Expected::Episode(season, episode),
-            None => Expected::NoEpisode,
-        },
-        Err((_, issue)) => Expected::Issue(issue.code.to_owned()),
+        Ok(evidence) => (
+            match evidence.coordinates {
+                Some((season, episode)) => Expected::Episode(season, episode),
+                None => Expected::NoEpisode,
+            },
+            evidence.episode_title,
+        ),
+        Err((_, issue)) => (Expected::Issue(issue.code.to_owned()), None),
     }
 }
 
@@ -38,13 +42,15 @@ fn naming_edge_cases() {
     let cases: Vec<NamingCase> =
         serde_json::from_str(include_str!("../../tests/fixtures/naming.json")).unwrap();
     for case in cases {
+        let (actual, title) = outcome(&pipeline, &case.path, case.season);
         assert_eq!(
-            outcome(&pipeline, &case.path, case.season),
-            case.expect,
+            actual, case.expect,
             "{} (season hint {:?})",
-            case.path,
-            case.season
+            case.path, case.season
         );
+        if let Some(expected) = case.episode_title {
+            assert_eq!(title.as_deref(), Some(expected.as_str()), "{}", case.path);
+        }
     }
 }
 
@@ -62,7 +68,7 @@ fn generated_episode_names_keep_their_coordinates() {
                     for tail in [".mkv", " [1080p] [A1B2C3D4].MKV", ".WEB-DL.x265.mp4"] {
                         let path = format!("{prefix}{marker}{revision}{tail}");
                         assert_eq!(
-                            outcome(&pipeline, &path, None),
+                            outcome(&pipeline, &path, None).0,
                             Expected::Episode(season, episode),
                             "{path}"
                         );
@@ -81,7 +87,7 @@ fn generated_episode_ranges_are_never_single_episodes() {
             for continuation in ["E08", "-08", "+08v2", " - S01E08v3", ".S01E08"] {
                 let path = format!("[Group] Show - {first}{revision}{continuation} [1080p].mkv");
                 assert_eq!(
-                    outcome(&pipeline, &path, None),
+                    outcome(&pipeline, &path, None).0,
                     Expected::Issue("multi_episode".to_owned()),
                     "{path}"
                 );
