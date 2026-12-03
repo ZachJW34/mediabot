@@ -83,6 +83,39 @@ struct EpisodeResponse {
     still_path: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct EpisodeGroupIndex {
+    results: Vec<EpisodeGroupSummary>,
+}
+
+#[derive(Deserialize)]
+struct EpisodeGroupSummary {
+    id: String,
+    #[serde(rename = "type")]
+    kind: u32,
+}
+
+#[derive(Deserialize)]
+struct EpisodeGroup {
+    id: String,
+    groups: Vec<GroupSeason>,
+}
+
+#[derive(Deserialize)]
+struct GroupSeason {
+    order: u32,
+    episodes: Vec<GroupEpisode>,
+}
+
+#[derive(Deserialize)]
+struct GroupEpisode {
+    order: u32,
+    #[serde(flatten)]
+    info: EpisodeResponse,
+}
+
+type EpisodeOrder = HashMap<(u32, u32), EpisodeInfo>;
+
 fn artwork_path<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
     // Optional artwork should not make otherwise usable matching metadata fail decoding.
     Ok(match serde_json::Value::deserialize(deserializer)? {
@@ -151,6 +184,7 @@ pub struct Tmdb {
     transport: Option<Transport>,
     memory: HashMap<Url, Result<Vec<u8>, Issue>>,
     seasons: HashMap<(u64, u32), HashMap<u32, EpisodeInfo>>,
+    split_orders: HashMap<u64, Result<Vec<EpisodeOrder>, Issue>>,
     stopped: Option<Issue>,
     pub diagnostics: Vec<Issue>,
 }
@@ -224,6 +258,7 @@ impl Tmdb {
             transport,
             memory: HashMap::new(),
             seasons: HashMap::new(),
+            split_orders: HashMap::new(),
             stopped: None,
             diagnostics: Vec::new(),
         }
@@ -293,6 +328,83 @@ impl Tmdb {
         let result = episodes.get(&episode).cloned();
         self.seasons.insert(key, episodes);
         Ok(result)
+    }
+
+    pub fn episode_in_order(
+        &mut self,
+        id: u64,
+        season: u32,
+        episode: u32,
+        split_seasons: bool,
+    ) -> Result<Option<EpisodeInfo>, Issue> {
+        if split_seasons {
+            self.split_episode(id, season, episode)
+        } else {
+            self.episode(id, season, episode)
+        }
+    }
+
+    fn split_episode(
+        &mut self,
+        id: u64,
+        season: u32,
+        episode: u32,
+    ) -> Result<Option<EpisodeInfo>, Issue> {
+        if !self.split_orders.contains_key(&id) {
+            let orders = self.load_split_orders(id);
+            self.split_orders.insert(id, orders);
+        }
+        let orders = self.split_orders[&id].as_ref().map_err(Clone::clone)?;
+        let mut found = orders
+            .iter()
+            .filter_map(|order| order.get(&(season, episode)));
+        let first = found.next();
+        if let Some(first) = first
+            && found.any(|other| other.id != first.id)
+        {
+            return Err(Issue::new(
+                "episode_order_conflict",
+                "TMDB's Seasons episode groups disagree on this episode",
+            ));
+        }
+        Ok(first.cloned())
+    }
+
+    fn load_split_orders(&mut self, id: u64) -> Result<Vec<EpisodeOrder>, Issue> {
+        let index = self.get(
+            url(&format!("/tv/{id}/episode_groups"), &[]),
+            |reply: EpisodeGroupIndex| Ok(reply),
+        )?;
+        // TMDB group type 6 is "TV"; it represents conventional split seasons.
+        let mut groups: Vec<_> = index
+            .results
+            .into_iter()
+            .filter(|group| group.kind == 6)
+            .collect();
+        groups.sort_by(|a, b| a.id.cmp(&b.id));
+        groups.dedup_by(|a, b| a.id == b.id);
+        if groups.len() > 8 {
+            return Err(Issue::new(
+                "episode_order_conflict",
+                "too many TMDB season orders to verify",
+            ));
+        }
+        groups
+            .into_iter()
+            .map(|group| {
+                if group.id.is_empty() || !group.id.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                {
+                    return Err(Issue::new(
+                        "tmdb_response",
+                        "TMDB returned an invalid episode group ID",
+                    ));
+                }
+                self.get(
+                    url(&format!("/tv/episode_group/{}", group.id), &[]),
+                    |reply: EpisodeGroup| checked_episode_group(reply, &group.id),
+                )
+            })
+            .collect()
     }
 
     fn get<T: DeserializeOwned, U>(
@@ -471,6 +583,42 @@ fn checked_episodes(
     Ok(episodes)
 }
 
+fn checked_episode_group(reply: EpisodeGroup, id: &str) -> Result<EpisodeOrder, Issue> {
+    let invalid = || {
+        Issue::new(
+            "tmdb_response",
+            "TMDB returned inconsistent episode group data",
+        )
+    };
+    if reply.id != id {
+        return Err(invalid());
+    }
+    let mut episodes = HashMap::new();
+    let mut seasons = std::collections::HashSet::new();
+    for season in reply.groups {
+        if !seasons.insert(season.order) {
+            return Err(invalid());
+        }
+        for entry in season.episodes {
+            let number = entry.order.checked_add(1).ok_or_else(invalid)?;
+            if entry.info.id == 0
+                || episodes
+                    .insert(
+                        (season.order, number),
+                        EpisodeInfo {
+                            id: entry.info.id,
+                            name: present(entry.info.name),
+                            still_url: image_url(entry.info.still_path, "w300"),
+                        },
+                    )
+                    .is_some()
+            {
+                return Err(invalid());
+            }
+        }
+    }
+    Ok(episodes)
+}
 fn url(endpoint: &str, params: &[(&str, &str)]) -> Url {
     let mut url = Url::parse(&format!("{BASE}{endpoint}")).expect("valid static TMDB base URL");
     let mut params = params.to_vec();

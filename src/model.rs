@@ -23,6 +23,7 @@ pub struct Hints {
     pub year: Option<u16>,
     pub season: Option<u32>,
     pub tmdb_id: Option<u64>,
+    pub split_seasons: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

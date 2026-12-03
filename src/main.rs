@@ -75,6 +75,9 @@ struct PlanArgs {
     /// TMDB movie or show ID; bypass title search.
     #[arg(long, requires = "kind", value_parser = clap::value_parser!(u64).range(1..))]
     tmdb_id: Option<u64>,
+    /// Use TMDB's Seasons episode groups instead of its default episode order.
+    #[arg(long)]
+    split_seasons: bool,
     /// Relative output template for movies.
     #[arg(long, default_value = MOVIE_DEFAULT)]
     movie_template: String,
@@ -121,6 +124,9 @@ fn run_plan(args: PlanArgs) -> Result<ExitCode, String> {
     if kind == Some(Kind::Movie) && args.season.is_some() {
         return Err("--season conflicts with --type movie".into());
     }
+    if kind == Some(Kind::Movie) && args.split_seasons {
+        return Err("--split-seasons conflicts with --type movie".into());
+    }
     if args
         .title
         .as_ref()
@@ -134,6 +140,7 @@ fn run_plan(args: PlanArgs) -> Result<ExitCode, String> {
         year: args.year,
         season: args.season,
         tmdb_id: args.tmdb_id,
+        split_seasons: args.split_seasons,
     };
     let paths: Vec<String> = if args.stdin_json {
         serde_json::from_reader(io::BufReader::new(io::stdin().lock()))

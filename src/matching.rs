@@ -1,6 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 
 use hunch::Pipeline;
+use regex::Regex;
 
 use crate::{
     format::{Template, check_collisions},
@@ -46,7 +50,7 @@ pub fn plan(
             resolve_independently(&mut items[index], parsed, hints, tmdb);
         }
     }
-    infer_batch(&mut items, &evidence, &order, tmdb);
+    infer_batch(&mut items, &evidence, &order, hints.split_seasons, tmdb);
     for (item, parsed) in items.iter_mut().zip(evidence.iter()) {
         if let (Some(media), Some(parsed)) = (&item.metadata, parsed) {
             let template = if matches!(media, ResolvedMedia::Movie { .. }) {
@@ -72,13 +76,18 @@ fn resolve_independently(item: &mut Item, evidence: &Evidence, hints: &Hints, tm
     if let (Some(kind), Some(id)) = (hints.kind, hints.tmdb_id) {
         match tmdb
             .details(kind, id)
-            .and_then(|title| resolve_id(title, evidence, hints.year, tmdb))
+            .and_then(|title| resolve_id(title, evidence, hints, tmdb))
         {
             Ok(media) => item.resolve(media, None),
             Err(issue) => {
                 let status = match issue.code {
-                    "tmdb_not_found" | "episode_not_found" | "year_unverified" => Status::Unmatched,
-                    "episode_title_conflict" | "conflicting_year" => Status::Ambiguous,
+                    "tmdb_not_found"
+                    | "episode_not_found"
+                    | "split_episode_not_found"
+                    | "year_unverified" => Status::Unmatched,
+                    "episode_title_conflict" | "conflicting_year" | "episode_order_conflict" => {
+                        Status::Ambiguous
+                    }
                     _ => Status::Error,
                 };
                 item.fail(status, issue);
@@ -126,7 +135,7 @@ fn resolve_independently(item: &mut Item, evidence: &Evidence, hints: &Hints, tm
     if truncated {
         item.fail(Status::Ambiguous, Issue::new("search_truncated", "candidate search exceeded two pages; try a more specific --title or a typed --tmdb-id"));
     } else {
-        match decide(&mut ranked, evidence, hints.year, tmdb) {
+        match decide(&mut ranked, evidence, hints, tmdb) {
             Ok((media, score)) => item.resolve(media, Some(score)),
             Err((status, issue)) => item.fail(status, issue),
         }
@@ -226,7 +235,7 @@ fn sort_ranked(ranked: &mut [Ranked]) {
 fn decide(
     ranked: &mut [Ranked],
     evidence: &Evidence,
-    year_hint: Option<u16>,
+    hints: &Hints,
     tmdb: &mut Tmdb,
 ) -> Result<(ResolvedMedia, u16), (Status, Issue)> {
     let ambiguous = |code, msg| (Status::Ambiguous, Issue::new(code, msg));
@@ -243,9 +252,15 @@ fn decide(
         }
         for entry in ranked.iter_mut().filter(|r| r.summary.eligible) {
             match tmdb
-                .episode(entry.title.id, season, number)
-                .map_err(|issue| (Status::Error, issue))?
-            {
+                .episode_in_order(entry.title.id, season, number, hints.split_seasons)
+                .map_err(|issue| {
+                    let status = if issue.code == "episode_order_conflict" {
+                        Status::Ambiguous
+                    } else {
+                        Status::Error
+                    };
+                    (status, issue)
+                })? {
                 Some(episode) if !episode_title_conflicts(evidence, &episode) => {
                     entry.episode = Some(episode);
                     entry.summary.score += 20;
@@ -276,14 +291,11 @@ fn decide(
         if episode_conflict {
             return Err(ambiguous(
                 "episode_title_conflict",
-                "the parsed episode title differs from TMDB’s standard-order episode title",
+                "the parsed episode title differs from TMDB’s episode title in the selected order",
             ));
         }
         if missing_episode {
-            return Err(unmatched(
-                "episode_not_found",
-                "no matching show has the requested season and episode in TMDB",
-            ));
+            return Err((Status::Unmatched, episode_not_found(hints.split_seasons)));
         }
         return Err(unmatched(
             "no_exact_match",
@@ -307,7 +319,7 @@ fn decide(
             "the candidate matches the parent but not the filename title; confirm with --title or a typed --tmdb-id",
         ));
     }
-    if year_hint.is_some() && best.title.year.is_none() {
+    if hints.year.is_some() && best.title.year.is_none() {
         return Err(unmatched(
             "year_unverified",
             "TMDB has no year to verify against --year",
@@ -328,6 +340,20 @@ fn decide(
     Ok((resolved_movie(&best.title), best.summary.score))
 }
 
+fn episode_not_found(split_seasons: bool) -> Issue {
+    if split_seasons {
+        Issue::new(
+            "split_episode_not_found",
+            "TMDB's Seasons groups do not have the requested season and episode",
+        )
+    } else {
+        Issue::new(
+            "episode_not_found",
+            "TMDB's default order does not have the requested season and episode; try --split-seasons",
+        )
+    }
+}
+
 fn episode_title_conflicts(evidence: &Evidence, episode: &EpisodeInfo) -> bool {
     let (Some(parsed), Some(canonical)) = (&evidence.episode_title, &episode.name) else {
         return false;
@@ -337,16 +363,20 @@ fn episode_title_conflicts(evidence: &Evidence, episode: &EpisodeInfo) -> bool {
     // Release filenames often omit apostrophes instead of replacing them
     // with separators: "Im Used to It" is the same title as "I'm Used to It".
     let without_apostrophes = |title: &str| normalize(&title.replace(['\'', '’', '‘'], ""));
+    static PAREN_PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" +\(([0-9]+)\)$").unwrap());
+    let with_part =
+        |title: &str| without_apostrophes(&PAREN_PART.replace(title.trim(), " part $1"));
     !parsed_normalized.is_empty()
         && !canonical_normalized.is_empty()
         && parsed_normalized != canonical_normalized
         && without_apostrophes(parsed) != without_apostrophes(canonical)
+        && with_part(parsed) != with_part(canonical)
 }
 
 fn resolve_id(
     title: Title,
     evidence: &Evidence,
-    year_hint: Option<u16>,
+    hints: &Hints,
     tmdb: &mut Tmdb,
 ) -> Result<ResolvedMedia, Issue> {
     if different_year(evidence.year, title.year) {
@@ -355,7 +385,7 @@ fn resolve_id(
             "TMDB ID has a different year from the path or hint",
         ));
     }
-    if year_hint.is_some() && title.year.is_none() {
+    if hints.year.is_some() && title.year.is_none() {
         return Err(Issue::new(
             "year_unverified",
             "TMDB has no year to verify against --year",
@@ -367,16 +397,13 @@ fn resolve_id(
     let (season, number) = evidence
         .coordinates
         .ok_or_else(|| Issue::new("missing_episode", "a TV match needs explicit coordinates"))?;
-    let episode = tmdb.episode(title.id, season, number)?.ok_or_else(|| {
-        Issue::new(
-            "episode_not_found",
-            "TMDB has no episode at the requested coordinate",
-        )
-    })?;
+    let episode = tmdb
+        .episode_in_order(title.id, season, number, hints.split_seasons)?
+        .ok_or_else(|| episode_not_found(hints.split_seasons))?;
     if episode_title_conflicts(evidence, &episode) {
         return Err(Issue::new(
             "episode_title_conflict",
-            "the parsed episode title differs from TMDB’s standard-order episode title",
+            "the parsed episode title differs from TMDB’s episode title in the selected order",
         ));
     }
     Ok(resolved_episode(&title, (season, number), &episode))
@@ -413,6 +440,7 @@ fn infer_batch(
     items: &mut [Item],
     evidence: &[Option<Evidence>],
     order: &[usize],
+    split_seasons: bool,
     tmdb: &mut Tmdb,
 ) {
     let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -516,7 +544,7 @@ fn infer_batch(
                 continue;
             };
             item.issues.clear();
-            match tmdb.episode(id, season, episode) {
+            match tmdb.episode_in_order(id, season, episode, split_seasons) {
                 Ok(Some(info)) if !episode_title_conflicts(parsed, &info) => {
                     item.resolve(resolved_episode(&title, (season, episode), &info), None);
                     item.issues.push(Issue::new(
@@ -531,13 +559,7 @@ fn infer_batch(
                         "the episode title contradicts the batch match",
                     ),
                 ),
-                Ok(None) => item.fail(
-                    Status::Unmatched,
-                    Issue::new(
-                        "episode_not_found",
-                        "the batch’s show has no episode at the requested coordinate",
-                    ),
-                ),
+                Ok(None) => item.fail(Status::Unmatched, episode_not_found(split_seasons)),
                 Err(issue) => item.fail(Status::Error, issue),
             }
         }

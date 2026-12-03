@@ -448,6 +448,59 @@ fn episode_titles_allow_omitted_apostrophes_but_still_reject_wrong_order() {
 }
 
 #[test]
+fn split_seasons_keep_group_coordinates_and_validate_episode_identity() {
+    for tmdb_id in [None, Some(601)] {
+        let (mut client, calls) = fixtures(None);
+        let report = make_plan(
+            &mut client,
+            &[
+                "Severance - S03E01 - The You You Are.mkv",
+                "Severance - S03E02 - Tokyo Colony No 1-Part 2.mkv",
+                "Severance - S03E03 - Original title.mkv",
+                "Severance - S03E02 - Tokyo Colony No 1-Part 3.mkv",
+                "Severance - S03E99.mkv",
+            ],
+            &Hints {
+                kind: Some(Kind::Tv),
+                tmdb_id,
+                split_seasons: true,
+                ..Hints::default()
+            },
+        );
+        for (index, id) in [614, 615].into_iter().enumerate() {
+            let item = &report.items[index];
+            assert_eq!(item.status, Status::Matched, "{item:#?}");
+            assert!(
+                matches!(&item.metadata, Some(crate::model::ResolvedMedia::Episode {
+                season: 3, episode, episode_tmdb_id, ..
+            }) if *episode == index as u32 + 1 && *episode_tmdb_id == id)
+            );
+            assert!(
+                item.destination_path
+                    .as_ref()
+                    .is_some_and(|path| path.contains("/Season 03/"))
+            );
+        }
+        for (item, code) in report.items[2..].iter().zip([
+            "episode_order_conflict",
+            "episode_title_conflict",
+            "split_episode_not_found",
+        ]) {
+            assert_eq!(item.issues[0].code, code, "{item:#?}");
+            assert!(item.destination_path.is_none());
+        }
+        assert_eq!(
+            calls
+                .borrow()
+                .iter()
+                .filter(|url| url.contains("/episode_group"))
+                .count(),
+            3
+        );
+    }
+}
+
+#[test]
 fn revision_suffix_preserves_the_episode_and_requires_season_context() {
     let (mut client, calls) = fixtures(None);
     let path = "[sam] Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III - 02v2 [BD 1080p FLAC] [43CDBF15].mkv";

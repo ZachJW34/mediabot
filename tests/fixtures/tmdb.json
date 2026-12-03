@@ -66,6 +66,25 @@
     "episodes": [{"id": 610, "season_number": 0, "episode_number": 1, "name": "Example Special"}]
   },
   "/3/search/tv|Bundle|1": {"page": 1, "total_pages": 0, "results": []},
+  "/3/tv/601/episode_groups": {
+    "results": [{"id": "orderA", "type": 6}, {"id": "orderB", "type": 6}, {"id": "ignored", "type": 5}]
+  },
+  "/3/tv/episode_group/orderA": {
+    "id": "orderA",
+    "groups": [{"order": 3, "episodes": [
+      {"order": 0, "id": 614, "season_number": 1, "episode_number": 4, "name": "The You You Are"},
+      {"order": 1, "id": 615, "season_number": 1, "episode_number": 5, "name": "Tokyo Colony No. 1 (2)"},
+      {"order": 2, "id": 616, "season_number": 1, "episode_number": 6, "name": "Original title"}
+    ]}]
+  },
+  "/3/tv/episode_group/orderB": {
+    "id": "orderB",
+    "groups": [{"order": 3, "episodes": [
+      {"order": 0, "id": 614, "season_number": 1, "episode_number": 4, "name": "The You You Are"},
+      {"order": 1, "id": 615, "season_number": 1, "episode_number": 5, "name": "Tokyo Colony No. 1 (2)"},
+      {"order": 2, "id": 617, "season_number": 1, "episode_number": 7, "name": "Other episode"}
+    ]}]
+  },
   "/3/tv/62745": {"name": "Is It Wrong to Try to Pick Up Girls in a Dungeon?", "id": 62745, "first_air_date": "2015-04-04", "poster_path": "/danmachi-poster.jpg"},
   "/3/tv/62745/season/2": {
     "season_number": 2,
